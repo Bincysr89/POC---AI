@@ -102,9 +102,6 @@ export default function LoginPage() {
               <a className="text-[#1360d2] underline cursor-pointer">Privacy Policy.</a>
             </p>
 
-            <p className="text-center text-[15px] text-[#40484f] mt-2">
-              Don't have an account? <a className="text-[#1360d2] font-medium cursor-pointer">Register with Us</a>
-            </p>
           </form>
         </div>
       </div>
