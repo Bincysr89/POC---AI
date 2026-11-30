@@ -27,7 +27,9 @@ export default function LoginPage() {
     >
       <div className="bg-white rounded-2xl p-8 shadow-xl w-full max-w-[544px]">
         <div className="flex flex-col gap-7 items-center w-full max-w-[480px] mx-auto">
-          <img src={loginLogoSrc} alt="Dubai Trade" style={{ height: 72, width: 'auto' }} />
+          <button type="button" onClick={() => navigate('/')} aria-label="Go to the Dubai Trade home page" className="rounded-[8px] hover:opacity-85 transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1360d2]">
+            <img src={loginLogoSrc} alt="Dubai Trade" style={{ height: 72, width: 'auto' }} />
+          </button>
 
           <h1 className="text-[#181d27] text-[24px] font-semibold text-center">Login to Your Account</h1>
 
@@ -87,6 +89,7 @@ export default function LoginPage() {
 
             <button
               type="button"
+              onClick={() => navigate('/uaepass')}
               className="bg-white border border-black rounded-full h-[56px] flex items-center justify-center gap-2 font-semibold text-[18px] shadow-[0_2px_1px_rgba(0,0,0,0.12)] hover:bg-gray-50"
             >
               <img src={uaePassLogoSrc} alt="UAE PASS" style={{ height: 24, width: 24 }} />
