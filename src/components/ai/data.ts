@@ -161,8 +161,8 @@ export const PILLS: { intent: string; label: string; utter: string; icon: string
   { intent: 'start-import', label: 'Start import process', utter: 'Start the import process', icon: 'upload' },
   { intent: 'journey-ask', label: 'My import journey', utter: 'Show my import journey', icon: 'flow' },
   { intent: 'cv-do-pick', label: 'Create delivery order', utter: 'Create a delivery order', icon: 'do' },
-  { intent: 'clearance-status', label: 'Check clearance status', utter: 'What is the status of my integrated clearance?', icon: 'decl' },
-  { intent: 'etoken-ask', label: 'Create eToken', utter: 'Create an eToken', icon: 'truck' },
+  { intent: 'clearance-ask', label: 'Check customs clearance status', utter: 'What is the status of my customs clearance?', icon: 'decl' },
+  { intent: 'etoken-ask', label: 'Arrange container delivery', utter: 'Arrange my container delivery', icon: 'truck' },
   { intent: 'do-list', label: 'Recent delivery orders', utter: 'Show my recent delivery orders', icon: 'do' },
   { intent: 'decl-list', label: 'Recent cleared declarations', utter: 'Show my recent cleared declarations', icon: 'decl' },
   { intent: 'track', label: 'Track MEDU48210937', utter: 'Track MEDU48210937', icon: 'track' },
@@ -318,4 +318,17 @@ export const SUGGESTED_TRUCK = { plate: 'Dubai F 48213', type: "40' flatbed trai
 export const OTHER_TRUCKS = [
   { plate: 'Dubai K 20977', type: "40' flatbed trailer", driver: 'Suresh Nair', trips: 9, last: '12 Nov · Jebel Ali T2' },
   { plate: 'Dubai M 66104', type: "40' skeletal trailer", driver: 'Bilal Ahmed', trips: 6, last: '3 Nov · Jebel Ali T3' },
+];
+export type ChatTruck = { plate: string; type: string; driver: string; trips: number; last: string };
+/* Transporters the user can switch to on the eToken step, each with the trucks that fit a 40' high cube */
+export const TRANSPORTERS: { name: string; tag: string; rating: string; rate: string; trucks: ChatTruck[] }[] = [
+  { name: 'Al Bahar Transport LLC', tag: 'Your contracted haulier', rating: '4.5', rate: '650.00', trucks: [SUGGESTED_TRUCK, ...OTHER_TRUCKS] },
+  { name: 'SwiftTrans Logistics', tag: 'Market recommendation', rating: '4.5', rate: '800.00', trucks: [
+    { plate: 'Dubai A 31508', type: "40' flatbed trailer", driver: 'Rahul Menon', trips: 3, last: '2 Oct · Jebel Ali T1' },
+    { plate: 'Dubai C 77412', type: "40' skeletal trailer", driver: 'Omar Farooq', trips: 0, last: '' },
+  ] },
+  { name: 'ExpressCargo Solutions', tag: 'Lowest rate', rating: '4.0', rate: '600.00', trucks: [
+    { plate: 'Dubai H 12093', type: "40' flatbed trailer", driver: 'Anil Kumar', trips: 1, last: '21 Sep · Jebel Ali T3' },
+    { plate: 'Dubai J 55620', type: "40' skeletal trailer", driver: 'Yousef Saleh', trips: 0, last: '' },
+  ] },
 ];

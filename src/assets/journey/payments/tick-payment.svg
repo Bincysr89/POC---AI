@@ -1,0 +1,18 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Tick Mark" filter="url(#filter0_d_0_279)">
+<rect x="20" y="20" width="80" height="80" rx="40" fill="#1AAC72"/>
+<path id="Vector 3" d="M42.8571 61.9625L53.0502 71.4286L77.1429 48.5714" stroke-width="3.80952" stroke="white"/>
+</g>
+<defs>
+<filter id="filter0_d_0_279" x="0" y="0" width="120" height="120" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feMorphology radius="20" operator="dilate" in="SourceAlpha" result="effect1_dropShadow_0_279"/>
+<feOffset/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.768627 0 0 0 0 0.94902 0 0 0 0 0.902228 0 0 0 1 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_279"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_279" result="shape"/>
+</filter>
+</defs>
+</svg>

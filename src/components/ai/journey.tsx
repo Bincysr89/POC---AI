@@ -103,7 +103,7 @@ function buildTracks(K: CaseData): Record<TrackKey, { name: string; short: strin
       log: permitsOf().map((p, i) => c(`24 Nov 09:3${7 + i}`, 'Clearance agent', 'agent', `${p.entity} ${p.type.toLowerCase()} ${p.ref}: approved`, `${p.entity === 'SIRA' ? 'sira' : 'dm'}.permit.status`, 'Approved')) },
     { id: 'c3', t: 'Declaration cleared', who: 'Dubai Customs', kind: 'external', ticks: 3,
       requires: i => (i.V < ARR ? 'Dubai Customs clears it once the vessel arrives' : null),
-      log: [c('30 Nov 19:10', 'Dubai Customs', 'external', `Declaration ${DECL_NO} cleared · green channel`, 'declaration.status', 'Cleared')] },
+      log: [c('30 Nov 19:10', 'Dubai Customs', 'external', `Declaration ${DECL_NO} cleared`, 'declaration.status', 'Cleared')] },
   ] },
   H: { name: 'CargoWaves', short: 'Haulage & delivery', icon: 'truck', steps: [
     { id: 'h1', t: 'Haulage order drafted', who: 'CargoWaves agent', kind: 'agent', log: [h('24 Nov 09:40', 'CargoWaves agent', 'agent', `Drafted order for ${n} containers with ${HAULIER.name} (contract rate)`, 'cargowaves.order.draft', 'Draft ready')] },
@@ -329,7 +329,7 @@ function DeclarationView({ fields, onClose }: { fields: [string, React.ReactNode
           <button type="button" onClick={onClose} aria-label="Close" className="size-[40px] rounded-full flex items-center justify-center text-white hover:bg-white/10"><Icon name="x" size={20} /></button>
         </div>
         <div className="overflow-y-auto p-5 sm:p-6">
-          <SuccessBanner><strong>Success:</strong> Declaration cleared by Dubai Customs through the green channel. Your containers can leave the port once the DO is released and the eToken is issued.</SuccessBanner>
+          <SuccessBanner><strong>Success:</strong> Declaration cleared by Dubai Customs. Your containers can leave the port once the DO is released and the eToken is issued.</SuccessBanner>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4 mt-5">
             {fields.map(([l, v]) => <Field key={l} label={l} value={v} />)}
           </div>
@@ -454,7 +454,7 @@ export function CaseJourneyCard({ ask, source = 'documents', files, containers, 
     const line = {
       V: idx.V === 0 ? 'Confirming ETA…' : idx.V === 1 ? `ETA ${VESSEL.eta} · checking marine traffic…` : idx.V === 2 ? `Delayed · revised ETA ${VESSEL.revised}` : `ATA 30 Nov ${VESSEL.ataTime} (${VESSEL.late} late) · ${discharged} of ${NC} discharged`,
       D: ['Drafting DO request…', 'Draft ready · review and pay', 'Sending to shipping agent…', blocked ? 'Paid · waiting for discharge' : 'Releasing…', 'DO-27-41902 released'][Math.min(i, 4)],
-      C: ['Checking the declaration status…', 'Declaration in review · checking permits…', blocked ? `${PERMS.length} permit${PERMS.length > 1 ? 's' : ''} approved · waiting for the vessel` : `${PERMS.length} permit${PERMS.length > 1 ? 's' : ''} approved · Dubai Customs reviewing`, 'Cleared · green channel'][Math.min(i, 3)],
+      C: ['Checking the declaration status…', 'Declaration in review · checking permits…', blocked ? `${PERMS.length} permit${PERMS.length > 1 ? 's' : ''} approved · waiting for the vessel` : `${PERMS.length} permit${PERMS.length > 1 ? 's' : ''} approved · Dubai Customs reviewing`, 'Cleared'][Math.min(i, 3)],
       H: ['Drafting haulage order…', 'Haulier nominated · confirm slot', 'Sending to haulier…', blocked ? 'Sent · waiting for DO and clearance' : 'Haulier reviewing…', 'Scheduling delivery…', `Delivery ${slotText(slot)}`][Math.min(i, 5)],
     }[k];
     return { state, pct, line, blocked };
@@ -686,7 +686,7 @@ export function CaseJourneyCard({ ask, source = 'documents', files, containers, 
                 <span className="block text-[15px] text-[#111838]" style={{ fontWeight: 700 }}>Customs declaration</span>
                 <span className="block text-[14px] text-[#4f5a78]">{idx.C >= 1 ? DECL_NO : 'Looking it up with Dubai Customs…'}</span>
               </span>
-              <Pill tone={idx.C >= 3 ? 'done' : idx.C >= 1 ? 'run' : 'wait'}>{idx.C >= 3 ? 'Cleared · green channel' : idx.C >= 1 ? 'In review' : 'Checking…'}</Pill>
+              <Pill tone={idx.C >= 3 ? 'done' : idx.C >= 1 ? 'run' : 'wait'}>{idx.C >= 3 ? 'Cleared' : idx.C >= 1 ? 'In review' : 'Checking…'}</Pill>
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3">
               <Field label="Filed by" value={CF_AGENT} />
@@ -713,7 +713,7 @@ export function CaseJourneyCard({ ask, source = 'documents', files, containers, 
         </div>
         {declOpen && (
           <DeclarationView onClose={() => setDeclOpen(false)} fields={[
-            ['Declaration number', DECL_NO], ['Status', 'Cleared · green channel'], ['Type', 'Import for local consumption'], ['Filed by', CF_AGENT],
+            ['Declaration number', DECL_NO], ['Status', 'Cleared'], ['Type', 'Import for local consumption'], ['Filed by', CF_AGENT],
             ['Importer', COMPANY], ['Bill of lading', ACTIVE.c.bl], ['Vessel / voyage', ACTIVE.c.vessel], ['Port of discharge', 'Jebel Ali T3'],
             ['Containers', HC], ['Submitted', '24 Nov 2027, 08:50'], ['Cleared', '30 Nov 2027, 19:10'], ['Release reference', 'REL-27-0049310'],
             ['Customs value', <DhAmount key="v" value="412,600.00" />], ['Duty paid by your C&F agent', <DhAmount key="d" value={DUTY} />], ['Permits attached', PERMS.map(p => p.ref).join(', ')], ['Channel', 'Green · no inspection'],

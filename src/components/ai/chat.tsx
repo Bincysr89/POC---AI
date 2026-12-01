@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DhAmount } from '../Dh';
-import { CF_AGENT, CHAT_NOS, COMPANY, OTHER_TRUCKS, SUGGESTED_TRUCK, DEFAULT_CASE, DO_FEE, THC_PER_CONTAINER, VESSEL, WALLET_BALANCE, lookupContainers } from './data';
+import { CF_AGENT, CHAT_NOS, COMPANY, SUGGESTED_TRUCK, TRANSPORTERS, DEFAULT_CASE, DO_FEE, THC_PER_CONTAINER, VESSEL, WALLET_BALANCE, lookupContainers } from './data';
 import type { Ask } from './flows';
 import { VesselMap } from './vesselmap';
 import { SlotPicker, slotPicks, slotText, type AuditEvent, type SlotPick } from './journey';
@@ -299,6 +299,33 @@ export function ChatDOCard({ ask, containers, bl, line: lineIn, full }: { ask: A
   );
 }
 
+/* ── Integrated Clearance: nothing filed yet for this BL / container / DO → send the user to the service ── */
+export function ClearanceNotSubmittedCard({ refNo, kind, go }: { refNo: string; kind: string; go: (to: string) => void }) {
+  const rows: [string, string][] = [['Customs declaration', 'Not submitted'], ['Permits', 'Not applied'], ['Customs clearance', 'Not started']];
+  return (
+    <div className="grid grid-cols-1 gap-3">
+      <div className={card} style={cardStyle}>
+        <Mini icon="decl" title="Integrated Clearance - Dubai Customs" sub={`${kind} ${refNo}`} pill="Not submitted" tone="you" />
+        <div className="px-4 pb-4 pt-3 grid grid-cols-1 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {rows.map(([l, v]) => (
+              <div key={l} className="rounded-[12px] px-3 py-3" style={{ background: '#f7f9fd', border: '1px solid #e3ebf8' }}>
+                <span className="block text-[14px] text-[#4f5a78]">{l}</span>
+                <span className="block text-[15px] text-[#b45309]" style={{ fontWeight: 700 }}>{v}</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-[14px] text-[#4f5a78] flex items-start gap-2"><Icon name="info" size={16} className="mt-[2px] flex-shrink-0 text-[#1360d2]" />Your cargo can't leave the port until Dubai Customs clears a declaration for it. Apply in Integrated Clearance; your C&F agent can also file it for you.</p>
+        </div>
+      </div>
+      <NavigatorCard items={[
+        { icon: 'decl', title: 'Apply for a customs declaration', sub: 'Integrated Clearance · start a new import declaration', go: () => go('/landing/trader?open=declaration') },
+        { icon: 'shield', title: 'Apply for permits', sub: 'Integrated Clearance · permits and certificates for your goods', go: () => go('/landing/trader?open=permits') },
+      ]} />
+    </div>
+  );
+}
+
 /* ── Integrated Clearance: status only, short; permits and fields on request ── */
 export function ClearanceStatusCard({ full }: { full?: boolean }) {
   const [view, setView] = useState(false);
@@ -309,9 +336,9 @@ export function ClearanceStatusCard({ full }: { full?: boolean }) {
   ];
   return (
     <div className={card} style={cardStyle}>
-      <Mini icon="decl" title="Integrated Clearance" sub={`Declaration 101-27-0049310 · filed by ${CF_AGENT}`} pill="Cleared" tone="done" />
+      <Mini icon="decl" title="Integrated Clearance - Dubai Customs" sub={`Declaration 101-27-0049310 · filed by ${CF_AGENT}`} pill="Cleared" tone="done" />
       <div className="px-4 pb-4 pt-3 grid grid-cols-1 gap-3">
-        <p className="text-[15px] text-[#111838]">Cleared through the <strong style={{ fontWeight: 700 }}>green channel</strong> · <strong style={{ fontWeight: 700 }}>2 permits</strong> approved</p>
+        <p className="text-[15px] text-[#111838]"><strong style={{ fontWeight: 700 }}>Declaration cleared</strong> · <strong style={{ fontWeight: 700 }}>2 permits</strong> approved</p>
         {open && (
           <div className="ai-reveal grid grid-cols-1 gap-2">
             {permits.map(p => (
@@ -338,7 +365,7 @@ export function ClearanceStatusCard({ full }: { full?: boolean }) {
             </div>
             <div className="p-5 sm:p-6 overflow-y-auto grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
               {([
-                ['Status', 'Cleared · green channel'], ['Type', 'Import for local consumption'], ['Filed by', CF_AGENT], ['Importer', COMPANY],
+                ['Status', 'Cleared'], ['Type', 'Import for local consumption'], ['Filed by', CF_AGENT], ['Importer', COMPANY],
                 ['Bill of lading', DEFAULT_CASE.bl], ['Vessel / voyage', DEFAULT_CASE.vessel], ['Port of discharge', 'Jebel Ali T3'], ['Containers', "1 × 40' HC"],
                 ['Submitted', '24 Nov 2027, 08:50'], ['Cleared', '30 Nov 2027, 19:10'], ['Customs value', <DhAmount key="v" value="103,150.00" />], ['Permits attached', 'DM-PRM-27-55120, SIRA-27-08841'],
               ] as [string, React.ReactNode][]).map(([l, v]) => <Field key={l} label={l} value={v} />)}
@@ -494,14 +521,18 @@ export function SlotChatCard({ ask, full }: { ask: Ask; full?: boolean }) {
   const [truck, setTruck] = useState(SUGGESTED_TRUCK.plate);
   const [truckOk, setTruckOk] = useState(false);
   const [pickTruck, setPickTruck] = useState(false);
+  const [haulier, setHaulier] = useState(TRANSPORTERS[0].name);       // transporter for the pickup
+  const [draftHaulier, setDraftHaulier] = useState(TRANSPORTERS[0].name); // transporter being browsed in the picker
+  const short = (n: string) => n.replace(/ LLC$/, '');
+  const suggested = haulier === TRANSPORTERS[0].name && truck === SUGGESTED_TRUCK.plate;
   const [slotOk, setSlotOk] = useState(false);   // slot first, then the truck, then the eToken
-  const create = () => { setDone(true); ask('cv-booked', `Create the eToken for ${slotText(slot)} with truck ${truck}`, { slot: slotText(slot), truck }); };
+  const create = () => { setDone(true); ask('cv-booked', `Create the eToken for ${slotText(slot)} with ${short(haulier)}, truck ${truck}`, { slot: slotText(slot), truck, haulier }); };
   return (
     <div className="grid grid-cols-1 gap-3">
       <div className={card} style={cardStyle}>
-        <Mini icon="truck" title="Create eToken" sub="Cargo Waves · pick a delivery slot with Al Bahar Transport LLC" pill={done ? 'eToken requested' : slotOk ? 'Slot confirmed' : 'Needs you'} tone={done || slotOk ? 'done' : 'you'} />
+        <Mini icon="truck" title="Arrange Container Delivery - CargoWaves" sub="Pick a delivery slot with Al Bahar Transport LLC" pill={done ? 'eToken requested' : slotOk ? 'Slot confirmed' : 'Needs you'} tone={done || slotOk ? 'done' : 'you'} />
         <div className="px-4 pb-4 pt-3 grid grid-cols-1 gap-3">
-          {done ? <SuccessBanner><strong>Success:</strong> Slot <strong>{slotText(slot)}</strong> sent to Al Bahar Transport and the eToken requested from DP World.</SuccessBanner>
+          {done ? <SuccessBanner><strong>Success:</strong> Slot <strong>{slotText(slot)}</strong> sent to {short(haulier)} and the eToken requested from DP World.</SuccessBanner>
           : slotOk ? (
             <div className="flex items-center gap-3 flex-wrap">
               <span className="flex-1 min-w-[220px]"><SuccessBanner><strong>Slot confirmed:</strong> <strong>{slotText(slot)}</strong> with Al Bahar Transport.</SuccessBanner></span>
@@ -535,11 +566,13 @@ export function SlotChatCard({ ask, full }: { ask: Ask; full?: boolean }) {
         <AgentSays text={`I've also picked a truck for you. Your container is a 40' high cube, so I chose one that fits it from Al Bahar Transport's past trips with you.`}>
           <div className="grid grid-cols-1 gap-4">
             {(() => {
-              const t = truck === SUGGESTED_TRUCK.plate ? SUGGESTED_TRUCK : OTHER_TRUCKS.find(o => o.plate === truck)!;
-              const facts: [string, string, string][] = [['truck', 'Truck', t.plate], ['box', 'Trailer', t.type], ['person', 'Driver', t.driver], ['history', 'Past trips with you', `${t.trips} trips · last ${t.last}`]];
+              const t = TRANSPORTERS.flatMap(h => h.trucks).find(o => o.plate === truck) ?? SUGGESTED_TRUCK;
+              const trips = (n: number, last: string) => n ? `${n} trip${n > 1 ? 's' : ''} · last ${last}` : 'No trips with you yet';
+              const facts: [string, string, string][] = [['truck', 'Transporter', short(haulier)], ['box', 'Truck and trailer', `${t.plate} · ${t.type}`], ['person', 'Driver', t.driver], ['history', 'Past trips with you', trips(t.trips, t.last)]];
+              const browsing = TRANSPORTERS.find(h => h.name === draftHaulier) ?? TRANSPORTERS[0];
               return (
                 <div className={card} style={cardStyle}>
-                  <Mini icon="truck" title="Truck for pickup" sub="AI suggestion · Al Bahar Transport LLC" pill={truckOk ? 'Confirmed' : 'Suggested'} tone={truckOk ? 'done' : 'run'} />
+                  <Mini icon="truck" title="Transporter and truck for pickup" sub={`${suggested ? 'AI suggestion' : 'Your choice'} · ${haulier}`} pill={truckOk ? 'Confirmed' : 'Suggested'} tone={truckOk ? 'done' : 'run'} />
                   <div className="px-4 pb-4 pt-3 grid grid-cols-1 gap-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       {facts.map(([icon, label, value]) => (
@@ -554,24 +587,53 @@ export function SlotChatCard({ ask, full }: { ask: Ask; full?: boolean }) {
                     </div>
                     <p className="text-[14px] text-[#17703a] flex items-center gap-2" style={{ fontWeight: 600 }}><Icon name="check" size={15} strokeWidth={2.6} />Fits a 40' high-cube container</p>
                     {truckOk ? (
-                      <SuccessBanner><strong>Success:</strong> Truck <strong>{truck}</strong> is confirmed for pickup.</SuccessBanner>
+                      <SuccessBanner><strong>Success:</strong> Truck <strong>{truck}</strong> from <strong>{short(haulier)}</strong> is confirmed for pickup.</SuccessBanner>
                     ) : pickTruck ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        {[SUGGESTED_TRUCK, ...OTHER_TRUCKS].map(o => (
-                          <button key={o.plate} type="button" onClick={() => { setTruck(o.plate); setPickTruck(false); setTruckOk(true); }}
-                            className="text-left rounded-[12px] px-3 py-3 border bg-white transition-colors hover:border-[#1360d2] flex items-start gap-3" style={{ borderColor: truck === o.plate ? C.blue : '#e3e8f3' }}>
-                            <span className="size-[32px] rounded-full flex items-center justify-center flex-shrink-0 text-[#1360d2]" style={{ background: '#e6efff' }}><Icon name="truck" size={15} /></span>
-                            <span className="min-w-0">
-                              <span className="block text-[15px] text-[#111838]" style={{ fontWeight: 700 }}>{o.plate}</span>
-                              <span className="block text-[14px] text-[#4f5a78]">{o.type} · {o.driver}</span>
-                            </span>
-                          </button>
-                        ))}
+                      <div className="ai-reveal grid grid-cols-1 gap-4 rounded-[14px] p-4" style={{ background: '#f7f9fd', border: '1px solid #e3ebf8' }}>
+                        <div className="grid grid-cols-1 gap-2">
+                          <span className="text-[15px] text-[#111838]" style={{ fontWeight: 700 }}>1. Choose a transporter</span>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Transporter">
+                            {TRANSPORTERS.map(h => {
+                              const on = draftHaulier === h.name;
+                              return (
+                                <button key={h.name} type="button" role="radio" aria-checked={on} onClick={() => setDraftHaulier(h.name)}
+                                  className="text-left rounded-[12px] px-3 py-3 border bg-white transition-colors hover:border-[#1360d2] flex items-start gap-3" style={{ borderColor: on ? C.blue : '#e3e8f3', background: on ? '#f3f8ff' : '#fff' }}>
+                                  <span className="mt-[3px] size-[18px] rounded-full border-2 flex items-center justify-center flex-shrink-0" style={{ borderColor: on ? C.blue : '#8f94ae' }}>{on && <span className="size-[8px] rounded-full" style={{ background: C.blue }} />}</span>
+                                  <span className="min-w-0">
+                                    <span className="block text-[15px] text-[#111838]" style={{ fontWeight: 700 }}>{h.name}</span>
+                                    <span className="block text-[14px] text-[#4f5a78]">{h.tag}</span>
+                                    <span className="block text-[14px] text-[#111838] mt-[2px]">★ {h.rating} · <DhAmount value={h.rate} /> per trip</span>
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 gap-2">
+                          <span className="text-[15px] text-[#111838]" style={{ fontWeight: 700 }}>2. Choose a truck from {short(browsing.name)}</span>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            {browsing.trucks.map(o => {
+                              const on = haulier === browsing.name && truck === o.plate;
+                              return (
+                                <button key={o.plate} type="button" onClick={() => { setHaulier(browsing.name); setTruck(o.plate); setPickTruck(false); setTruckOk(true); }}
+                                  className="text-left rounded-[12px] px-3 py-3 border bg-white transition-colors hover:border-[#1360d2] flex items-start gap-3" style={{ borderColor: on ? C.blue : '#e3e8f3' }}>
+                                  <span className="size-[32px] rounded-full flex items-center justify-center flex-shrink-0 text-[#1360d2]" style={{ background: '#e6efff' }}><Icon name="truck" size={15} /></span>
+                                  <span className="min-w-0">
+                                    <span className="block text-[15px] text-[#111838]" style={{ fontWeight: 700 }}>{o.plate}</span>
+                                    <span className="block text-[14px] text-[#4f5a78]">{o.type} · {o.driver}</span>
+                                    <span className="block text-[14px] text-[#4f5a78]">{trips(o.trips, o.last)}</span>
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        <div><Btn size="sm" variant="secondary" icon="x" onClick={() => setPickTruck(false)}>Keep the current truck</Btn></div>
                       </div>
                     ) : !done && (
                       <div className="flex items-center gap-2 flex-wrap">
                         <Btn icon="check" onClick={() => setTruckOk(true)}>Confirm this truck</Btn>
-                        <Btn variant="secondary" icon="truck" onClick={() => setPickTruck(true)}>Choose another truck</Btn>
+                        <Btn variant="secondary" icon="truck" onClick={() => { setDraftHaulier(haulier); setPickTruck(true); }}>Choose another transporter or truck</Btn>
                       </div>
                     )}
                   </div>
@@ -581,9 +643,9 @@ export function SlotChatCard({ ask, full }: { ask: Ask; full?: boolean }) {
             {/* the eToken question comes once the truck is confirmed */}
             {truckOk && (
               <div className="ai-reveal">
-                <AgentSays text={`Would you like me to create the eToken with these details? I'll send the order to Al Bahar Transport for your chosen slot and truck, and ask DP World for the eToken.`}>
+                <AgentSays text={`Would you like me to create the eToken with these details? I'll send the order to ${short(haulier)} for your chosen slot and truck, and ask DP World for the eToken.`}>
                   <OptionGrid options={[
-                    { label: 'Create eToken', desc: `For ${slotText(slot)} · truck ${truck}`, icon: 'truck', tone: 'primary', onPick: create },
+                    { label: 'Arrange container delivery', desc: `For ${slotText(slot)} · ${short(haulier)} · truck ${truck}`, icon: 'truck', tone: 'primary', onPick: create },
                     { label: 'Not now', icon: 'clock', onPick: () => ask('not-now', 'Not now') },
                   ]} />
                 </AgentSays>
@@ -597,9 +659,9 @@ export function SlotChatCard({ ask, full }: { ask: Ask; full?: boolean }) {
 }
 
 /* Delivery booked: the celebration, the truck on its way and the QR code; then what's next */
-export function DeliveryDoneCard({ ask, slot, truck }: { ask: Ask; slot: string; truck?: string; open?: () => void; full?: boolean }) {
+export function DeliveryDoneCard({ ask, slot, truck, haulier }: { ask: Ask; slot: string; truck?: string; haulier?: string; open?: () => void; full?: boolean }) {
   const summary: CompletionSummary = {
-    containers: ONE, plates: [truck ?? SUGGESTED_TRUCK.plate],
+    containers: ONE, plates: [truck ?? SUGGESTED_TRUCK.plate], haulier,
     slot, doPaid: money(DO_FEE + THC_PER_CONTAINER), declNo: '101-27-0049310',
     docs: caseDocs('documents', [SAMPLE_BL], {}),
     permits: [
@@ -635,7 +697,7 @@ export const CHAT_AUDIT: AuditEvent[] = [
   { time: '24 Nov 09:52', track: 'Trade+ · DO', actor: 'DO agent', kind: 'agent', action: 'Drafted the delivery order request with Mediterranean Shipping charges', tool: 'do.draft', outcome: 'Draft ready' },
   { time: '24 Nov 10:02', track: 'Trade+ · DO', actor: 'You', kind: 'you', action: 'Reviewed and paid the delivery order (wallet)', tool: 'tradepay.pay', outcome: `Paid Dh ${money(DO_FEE + THC_PER_CONTAINER)}` },
   { time: '24 Nov 10:03', track: 'Trade+ · DO', actor: 'DO agent', kind: 'agent', action: 'Sent the paid request to Mediterranean Shipping', tool: 'do.submit', outcome: 'Submitted' },
-  { time: '24 Nov 10:06', track: 'Integrated Clearance', actor: 'Clearance agent', kind: 'agent', action: `Declaration 101-27-0049310 filed by ${CF_AGENT}: cleared, green channel`, tool: 'declaration.status', outcome: 'Cleared' },
+  { time: '24 Nov 10:06', track: 'Integrated Clearance', actor: 'Clearance agent', kind: 'agent', action: `Declaration 101-27-0049310 filed by ${CF_AGENT}: cleared`, tool: 'declaration.status', outcome: 'Cleared' },
   { time: '24 Nov 10:07', track: 'Integrated Clearance', actor: 'Clearance agent', kind: 'agent', action: 'DM and SIRA permits checked: both approved', tool: 'permit.status', outcome: 'Approved' },
   { time: '24 Nov 10:15', track: 'CargoWaves', actor: 'You', kind: 'you', action: 'Chose the delivery slot and asked for the eToken', tool: 'cargowaves.order.confirm', outcome: 'Confirmed' },
   { time: '30 Nov 19:28', track: 'CargoWaves', actor: 'DP World', kind: 'external', action: 'Generated eToken ET-27-0091602 for 1 truck', tool: 'etoken.issue', outcome: 'Issued' },

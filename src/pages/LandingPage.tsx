@@ -1,5 +1,5 @@
-import { useParams, useNavigate } from 'react-router-dom';
-import { useState } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Header from '../components/Header';
 import ServiceCatalogueModal from '../components/ServiceCatalogueModal';
@@ -225,15 +225,22 @@ export default function LandingPage({ view = 'home' }: { view?: 'home' | 'assist
   const [showAgentModal, setShowAgentModal] = useState(false);
   const [showServiceCatalogue, setShowServiceCatalogue] = useState(false);
   const [showIntegratedClearance, setShowIntegratedClearance] = useState(false);
-  const [showPermits, setShowPermits] = useState(false);
+  const [search] = useSearchParams();
+  const openParam = search.get('open'); // set by the AI assistant: integrated-clearance | declaration | permits
+  const [showPermits, setShowPermits] = useState(openParam === 'permits');
   const [showPermitsCreate, setShowPermitsCreate] = useState(false);
   const [showTradePlus, setShowTradePlus] = useState(false);
   const [showBookingExecution, setShowBookingExecution] = useState(false);
-  const [declAutoStart, setDeclAutoStart] = useState(false);
+  const [declAutoStart, setDeclAutoStart] = useState(openParam === 'declaration');
   const [declExport, setDeclExport] = useState(false);
   const [declPermitChat, setDeclPermitChat] = useState(false);
   const [permitsExport, setPermitsExport] = useState(false);
-  const [showDeclarationList, setShowDeclarationList] = useState(false);
+  const [showDeclarationList, setShowDeclarationList] = useState(openParam === 'integrated-clearance' || openParam === 'declaration');
+  // The assistant links here with ?open=… — react to it even when this page is already mounted (assistant → home)
+  useEffect(() => {
+    if (openParam === 'permits') setShowPermits(true);
+    if (openParam === 'declaration' || openParam === 'integrated-clearance') { setDeclAutoStart(openParam === 'declaration'); setShowDeclarationList(true); }
+  }, [openParam]);
   const isAirMode = mode === 'air';
   const activeCards = isAirMode
     ? (AIR_JOURNEYS[airPersona]?.[tradeMode] ?? [])
@@ -310,7 +317,9 @@ export default function LandingPage({ view = 'home' }: { view?: 'home' | 'assist
                       setPermitsExport(isAirMode && tradeMode === 'export');
                       setShowPermits(true);
                     }
-                    if (card.title === 'Trade +') setShowTradePlus(true);
+                    if (card.title === 'Trade +') navigate(`/landing/${agent}/trade-plus`);
+                    if (card.title === 'Payments') navigate(`/landing/${agent}/payments`);
+                    if (card.title === 'Cargo Waves') navigate(`/landing/${agent}/cargo-waves`);
                     if (card.title === 'Booking & Execution') setShowBookingExecution(true);
                   }}
                 >

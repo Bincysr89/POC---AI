@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Logo from './Logo';
 import ServiceCatalogueModal from './ServiceCatalogueModal';
 import homeIconSrc from '../assets/icon-home.svg';
 import { setAuthenticated } from '../auth';
+import SearchOverlay from './header/SearchOverlay';
+import ServiceProvidersOverlay from './header/ServiceProvidersOverlay';
+import NotificationsPanel, { useUnreadCount } from './header/NotificationsPanel';
+import AccessibilityPanel from './header/AccessibilityPanel';
+
+type Panel = 'search' | 'tsp' | 'notifications' | 'accessibility' | null;
 
 type Props = {
   onServiceCatalogue?: () => void;
@@ -20,7 +26,24 @@ export default function Header({ onServiceCatalogue, onHome, catalogueClosesOnCl
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [catalogueOpen, setCatalogueOpen] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+  const unread = useUnreadCount();
+
+  // Header overlays (search, providers, notifications, accessibility): only one open at a time;
+  // clicking the same trigger again closes it.
+  const togglePanel = (p: Exclude<Panel, null>) => {
+    setPanel(cur => (cur === p ? null : p));
+    setProfileOpen(false);
+    setMobileOpen(false);
+  };
+  const closePanel = useCallback(() => setPanel(null), []);
+  const goKnowledgeHub = () => {
+    setPanel(null);
+    setMobileOpen(false);
+    navigate(`/landing/${agent ?? 'trader'}/knowledge-hub`);
+    window.scrollTo(0, 0);
+  };
 
   const goHome = () => {
     if (onHome) onHome();
@@ -30,6 +53,7 @@ export default function Header({ onServiceCatalogue, onHome, catalogueClosesOnCl
   // "Service Catalogue" opens the catalogue overlay from any page. Inside the
   // catalogue itself it closes instead (so it doesn't stack another copy).
   const openServiceCatalogue = () => {
+    setPanel(null);
     if (catalogueClosesOnClick) onServiceCatalogue?.();
     else setCatalogueOpen(true);
   };
@@ -61,18 +85,18 @@ export default function Header({ onServiceCatalogue, onHome, catalogueClosesOnCl
             <img src={homeIconSrc} alt="Home" className="size-[24px]" />
           </button>
           <button className="hover:opacity-80" onClick={openServiceCatalogue}>Service Catalogue</button>
-          <button className="hover:opacity-80 flex items-center gap-1">
+          <button className="hover:opacity-80 flex items-center gap-1" onClick={() => togglePanel('tsp')} aria-expanded={panel === 'tsp'}>
             Trade Service Providers
-            <svg viewBox="0 0 16 16" className="size-[14px]" fill="currentColor"><path d="M4 6l4 4 4-4z" /></svg>
+            <svg viewBox="0 0 16 16" className={`size-[14px] transition-transform ${panel === 'tsp' ? 'rotate-180' : ''}`} fill="currentColor"><path d="M4 6l4 4 4-4z" /></svg>
           </button>
           <button className="hover:opacity-80">Take a Tour</button>
-          <button className="hover:opacity-80">Knowledge Hub</button>
+          <button className="hover:opacity-80" onClick={goKnowledgeHub}>Knowledge Hub</button>
         </nav>
 
         <div className="flex items-center gap-[6px] sm:gap-[10px] flex-shrink-0">
           {/* Hamburger — mobile only */}
           <button
-            onClick={() => setMobileOpen(v => !v)}
+            onClick={() => { setMobileOpen(v => !v); setPanel(null); }}
             className="flex lg:hidden size-[40px] rounded-full border border-[rgba(213,221,251,0.4)] items-center justify-center text-white hover:bg-white/10"
             aria-label="Toggle menu"
             aria-expanded={mobileOpen}
@@ -81,21 +105,38 @@ export default function Header({ onServiceCatalogue, onHome, catalogueClosesOnCl
               <path d="M3 6h18M3 12h18M3 18h18" />
             </svg>
           </button>
-          <button className="size-[40px] rounded-full border border-[rgba(213,221,251,0.4)] hidden sm:flex items-center justify-center text-white hover:bg-white/10">
-            <svg viewBox="0 0 18 18" width="18" height="18" fill="none"><path fillRule="evenodd" clipRule="evenodd" d="M11.76 10.27L17.49 16L16 17.49L10.27 11.76C9.2 12.53 7.91 13 6.5 13C2.91 13 0 10.09 0 6.5C0 2.91 2.91 0 6.5 0C10.09 0 13 2.91 13 6.5C13 7.91 12.53 9.2 11.76 10.27ZM6.5 2C4.01 2 2 4.01 2 6.5C2 8.99 4.01 11 6.5 11C8.99 11 11 8.99 11 6.5C11 4.01 8.99 2 6.5 2Z" fill="#0E1B3D"/></svg>
+          <button
+            onClick={() => togglePanel('search')}
+            aria-label="Search services"
+            aria-expanded={panel === 'search'}
+            className={`size-[40px] rounded-full border border-[rgba(213,221,251,0.4)] hidden sm:flex items-center justify-center text-white hover:bg-white/10 ${panel === 'search' ? 'bg-white/10' : ''}`}
+          >
+            <svg viewBox="0 0 18 18" width="18" height="18" fill="none"><path fillRule="evenodd" clipRule="evenodd" d="M11.76 10.27L17.49 16L16 17.49L10.27 11.76C9.2 12.53 7.91 13 6.5 13C2.91 13 0 10.09 0 6.5C0 2.91 2.91 0 6.5 0C10.09 0 13 2.91 13 6.5C13 7.91 12.53 9.2 11.76 10.27ZM6.5 2C4.01 2 2 4.01 2 6.5C2 8.99 4.01 11 6.5 11C8.99 11 11 8.99 11 6.5C11 4.01 8.99 2 6.5 2Z" fill="currentColor"/></svg>
           </button>
           <div className="relative">
-            <button className="size-[40px] rounded-full border border-[rgba(213,221,251,0.4)] flex items-center justify-center text-white hover:bg-white/10">
+            <button
+              onClick={() => togglePanel('notifications')}
+              aria-label={`Notifications (${unread} unread)`}
+              aria-expanded={panel === 'notifications'}
+              className={`size-[40px] rounded-full border border-[rgba(213,221,251,0.4)] flex items-center justify-center text-white hover:bg-white/10 ${panel === 'notifications' ? 'bg-white/10' : ''}`}
+            >
               <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 01-3.46 0" /></svg>
             </button>
-            <span className="absolute -top-1 -right-1 bg-[#dc3545] border-2 border-[#051937] rounded-full size-[20px] text-white text-[10px] font-medium flex items-center justify-center">5</span>
+            {unread > 0 && (
+              <span className="pointer-events-none absolute -top-1 -right-1 bg-[#dc3545] border-2 border-[#051937] rounded-full size-[20px] text-white text-[10px] font-medium flex items-center justify-center">{unread}</span>
+            )}
           </div>
-          <button className="size-[40px] rounded-full border border-[rgba(213,221,251,0.4)] hidden sm:flex items-center justify-center text-white hover:bg-white/10">
+          <button
+            onClick={() => togglePanel('accessibility')}
+            aria-label="Accessibility options"
+            aria-expanded={panel === 'accessibility'}
+            className={`size-[40px] rounded-full border border-[rgba(213,221,251,0.4)] hidden sm:flex items-center justify-center text-white hover:bg-white/10 ${panel === 'accessibility' ? 'bg-white/10' : ''}`}
+          >
             <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="4" r="2" /><path d="M19 13l-2-2-5 1-5-1-2 2 4 2v8h2v-5h2v5h2v-8z" /></svg>
           </button>
           <div className="relative" ref={profileRef}>
             <button
-              onClick={() => setProfileOpen((v) => !v)}
+              onClick={() => { setProfileOpen((v) => !v); setPanel(null); }}
               className="bg-[#455174] rounded-[8px] h-[44px] px-2 flex items-center gap-2 hover:bg-[#3b4660] transition-colors"
               aria-label="Profile menu"
               aria-expanded={profileOpen}
@@ -133,12 +174,15 @@ export default function Header({ onServiceCatalogue, onHome, catalogueClosesOnCl
             Home
           </button>
           <button className="text-white text-[15px] hover:opacity-80 text-left" onClick={() => { openServiceCatalogue(); setMobileOpen(false); }}>Service Catalogue</button>
-          <button className="text-white text-[15px] hover:opacity-80 text-left flex items-center gap-1">
+          <button className="text-white text-[15px] hover:opacity-80 text-left flex items-center gap-1" onClick={() => togglePanel('tsp')}>
             Trade Service Providers
             <svg viewBox="0 0 16 16" className="size-[14px]" fill="currentColor"><path d="M4 6l4 4 4-4z" /></svg>
           </button>
           <button className="text-white text-[15px] hover:opacity-80 text-left">Take a Tour</button>
-          <button className="text-white text-[15px] hover:opacity-80 text-left">Knowledge Hub</button>
+          <button className="text-white text-[15px] hover:opacity-80 text-left" onClick={goKnowledgeHub}>Knowledge Hub</button>
+          {/* Search and accessibility buttons are hidden below sm in the bar, so expose them here */}
+          <button className="text-white text-[15px] hover:opacity-80 text-left sm:hidden" onClick={() => togglePanel('search')}>Search Services</button>
+          <button className="text-white text-[15px] hover:opacity-80 text-left sm:hidden" onClick={() => togglePanel('accessibility')}>Accessibility</button>
         </nav>
       )}
 
@@ -148,6 +192,12 @@ export default function Header({ onServiceCatalogue, onHome, catalogueClosesOnCl
         <ServiceCatalogueModal onClose={() => setCatalogueOpen(false)} />,
         document.body,
       )}
+
+      {/* Header overlays — portaled to <body> for the same reason; each sits below the 88px header. */}
+      {panel === 'search' && createPortal(<SearchOverlay onClose={closePanel} />, document.body)}
+      {panel === 'tsp' && createPortal(<ServiceProvidersOverlay onClose={closePanel} />, document.body)}
+      {panel === 'notifications' && createPortal(<NotificationsPanel onClose={closePanel} />, document.body)}
+      {panel === 'accessibility' && createPortal(<AccessibilityPanel onClose={closePanel} />, document.body)}
     </header>
   );
 }

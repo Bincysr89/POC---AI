@@ -10,6 +10,7 @@ import { Btn, C, Icon, Pill } from './ui';
 export type CompletionSummary = {
   containers: string[];
   plates: string[];
+  haulier?: string;
   slot: string;
   doPaid: string;
   declNo: string;
@@ -85,6 +86,7 @@ export function QrCard({ count }: { count: number }) {
 
 export function ImportComplete({ summary, brief, tracks, onTracked }: { summary: CompletionSummary; brief?: boolean; tracks?: React.ReactNode; onTracked?: () => void }) {
   const { containers, plates, slot, doPaid, docs, declNo, permits } = summary;
+  const haulier = (summary.haulier ?? 'Al Bahar Transport').replace(/ LLC$/, '');
   const [notify, setNotify] = useState({ whatsapp: true, email: true });
   const [got, setGot] = useState<Record<string, boolean>>({});
   const [zipping, setZipping] = useState(0); // 0 idle, 1..100 progress
@@ -103,9 +105,9 @@ export function ImportComplete({ summary, brief, tracks, onTracked }: { summary:
   const issued: DL[] = [
     { id: 'do', abbr: 'DO', title: 'Delivery order', ref: 'DO-27-41902', from: ACTIVE.c.line, meta: `${containers.length} containers` },
     ...permits.map(p => ({ id: `pm-${p.ref}`, abbr: p.abbr, title: p.title, ref: p.ref, from: p.from, meta: 'Approved' })),
-    { id: 'decl', abbr: 'DEC', title: 'Import declaration', ref: declNo, from: 'Dubai Customs', meta: 'Cleared · green channel' },
+    { id: 'decl', abbr: 'DEC', title: 'Import declaration', ref: declNo, from: 'Dubai Customs', meta: 'Cleared' },
     { id: 'etoken', abbr: 'ET', title: 'eToken', ref: 'ET-27-0091602', from: 'DP World', meta: `${containers.length} truck${containers.length > 1 ? 's' : ''} · ${slot}` },
-    { id: 'cw', abbr: 'CW', title: 'Haulage order and delivery schedule', ref: 'CW-27-55813', from: 'Cargo Waves · Al Bahar Transport', meta: slot },
+    { id: 'cw', abbr: 'CW', title: 'Haulage order and delivery schedule', ref: 'CW-27-55813', from: `Cargo Waves · ${haulier}`, meta: slot },
   ];
   const receipts: DL[] = [
     { id: 'r-do', abbr: 'TP', title: 'TradePay receipt · delivery order', ref: 'TP-27114085', from: 'TradePay', meta: <DhAmount value={doPaid} /> },
@@ -139,7 +141,7 @@ export function ImportComplete({ summary, brief, tracks, onTracked }: { summary:
 
   const stages = [
     { t: 'eToken issued', s: 'ET-27-0091602' },
-    { t: plates.length > 1 ? 'Trucks booked' : 'Truck booked', s: `${plates.length} truck${plates.length > 1 ? 's' : ''} · Al Bahar Transport` },
+    { t: plates.length > 1 ? 'Trucks booked' : 'Truck booked', s: `${plates.length} truck${plates.length > 1 ? 's' : ''} · ${haulier}` },
     { t: 'At the port gate', s: slot },
     { t: 'Delivered', s: 'Your warehouse, Al Quoz 3' },
   ];

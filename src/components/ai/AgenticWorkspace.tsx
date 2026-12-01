@@ -9,7 +9,7 @@ import { DhAmount } from '../Dh';
 import { CASES, CHAT_NOS, DEFAULT_CASE, DEFAULT_MY_AGENTS, DO_DRAFTS, DO_TOTAL, PILLS, SAMPLE_BL_NO, USER_NAME, extractContainers, setChatBl, setChatContainer, type MyAgent } from './data';
 import { ContainerDOCard } from './containers';
 import { AgentsContext } from './agents';
-import { AgentsListCard, AutoDoQuestion, JourneyOpenedCard, CHAT_AUDIT, ShipMapCard, ChoiceCards, HistoryCard, JourneyStepper, OptionGrid, BlSummaryCard, BlUploadCard, ChatDOCard, ClearanceStatusCard, ContainerInfoCard, DeliveryDoneCard, DOPickCard, JourneyStartedCard, JourneyStatusCard, NavigatorCard, SlotChatCard } from './chat';
+import { AgentsListCard, AutoDoQuestion, JourneyOpenedCard, CHAT_AUDIT, ShipMapCard, ChoiceCards, HistoryCard, JourneyStepper, OptionGrid, BlSummaryCard, BlUploadCard, ChatDOCard, ClearanceNotSubmittedCard, ClearanceStatusCard, ContainerInfoCard, DeliveryDoneCard, DOPickCard, JourneyStartedCard, JourneyStatusCard, NavigatorCard, SlotChatCard } from './chat';
 import { AUTO_DO_KEY, AuditLogCard, AuditTrail, CaseJourneyCard, type AuditEvent } from './journey';
 import type { CompletionSummary } from './complete';
 import {
@@ -20,7 +20,7 @@ import { AgentOrb, C, Dot, Icon, Orb, SuccessBanner } from './ui';
 
 type Follow = { label: string; intent: string; utter: string; payload?: Record<string, unknown>; desc?: string; icon?: string };
 /* What a typed reply means while the assistant is waiting on a question */
-type Expect = { yes?: string; no?: string; payload?: Record<string, unknown>; containers?: string; input?: 'journey' | 'etoken' };
+type Expect = { yes?: string; no?: string; payload?: Record<string, unknown>; containers?: string; input?: 'journey' | 'etoken' | 'clearance' };
 type Msg = {
   id: number;
   who: 'me' | 'ai';
@@ -43,9 +43,9 @@ function route(t: string): { intent: string; payload?: Record<string, unknown> }
   if (containers.length) return { intent: 'container-info', payload: { containers } };
   if (/more details|view more|show (me )?more|full details|see more|view details/.test(x)) return { intent: 'more-details' };
   if (/import journey|my journey|my import case/.test(x)) return { intent: 'journey-ask' };
-  if (/e-?token/.test(x)) return { intent: 'etoken-ask' };
+  if (/e-?token|(arrange|book|schedule).{0,20}deliver|container delivery/.test(x)) return { intent: 'etoken-ask' };
   if (/upload|new import|start (a|an|the)? ?import|import process|bill of lading|\bbl\b|container numbers?/.test(x)) return { intent: 'start-import' };
-  if (/clearance|permit status|declaration status|permits? (approved|status)/.test(x) && !/recent|cleared declarations/.test(x)) return { intent: 'clearance-status' };
+  if (/clearance|permit status|declaration status|permits? (approved|status)/.test(x) && !/recent|cleared declarations/.test(x)) return { intent: 'clearance-ask' };
   if (/risk|storage|free time|demurrage/.test(x)) return { intent: 'risk' };
   if (/(cost|charge|price|how much)/.test(x) && /(\bdo\b|delivery order)/.test(x)) return { intent: 'do-cost' };
   if (/(pay|approve|create|new|raise|request|make)/.test(x) && /(\bdo\b|delivery order)/.test(x)) return { intent: 'cv-do-pick' };
@@ -71,7 +71,7 @@ const OPT_ICON: Record<string, string> = {
 };
 const OPT_DESC: Record<string, string> = {
   'cv-upload': 'I read the BL and every container on it', 'cv-containers': 'I find the BL and vessel for you',
-  'clearance-status': 'Declaration and permit status', 'cv-slots': 'Pick a delivery slot and I create the eToken', 'cv-do-pick': 'Drafted requests ready to pay',
+  'clearance-status': 'Declaration and permit status', 'cv-slots': 'Pick a delivery time and I arrange the rest', 'cv-do-pick': 'Drafted requests ready to pay',
   etoken: 'Gate pass for your trucks', 'journey-status': 'Where every track stands', 'start-import': 'Upload a BL or enter containers',
   'not-now': "I'll keep watching for you", 'do-draft-chat': 'Review the draft and pay',
 };
@@ -131,7 +131,7 @@ function reply(intent: string, payload?: Record<string, unknown>): Omit<Msg, 'id
       return { agent: 'Import assistant', trace: ['case.history · last 90 days'], text: "Here are your recent imports. Pick one and I'll set up a new import with the same shipping line and haulier." };
     case 'cv-search':
       return { agent: 'Import assistant', trace: ['services.index'], text: "Sure. Which service are you looking for? Type its name in the chat box, or pick one below.",
-        follow: [F('Delivery order', 'cv-do-pick', 'Create a delivery order'), F('Integrated Clearance status', 'clearance-status', 'What is the status of my integrated clearance?'), F('Create eToken', 'cv-slots', 'Create an eToken'), F('My import journey', 'journey-status', 'Show my import journey'), F('Start an import', 'start-import', 'Start the import process')] };
+        follow: [F('Delivery order', 'cv-do-pick', 'Create a delivery order'), F('Check customs clearance status', 'clearance-ask', 'What is the status of my customs clearance?'), F('Arrange container delivery', 'cv-slots', 'Arrange my container delivery'), F('My import journey', 'journey-status', 'Show my import journey'), F('Start an import', 'start-import', 'Start the import process')] };
     case 'cv-do-pick':
       return { agent: 'DO agent', trace: ['do.drafts · ready to request'], text: "I've already drafted delivery order requests for these bills of lading. Which one would you like to go ahead with?" };
     case 'journey-ask':
@@ -150,7 +150,7 @@ function reply(intent: string, payload?: Record<string, unknown>): Omit<Msg, 'id
       return { agent: 'CargoWaves agent', trace: ['cargowaves.order.send', 'haulier.accept', 'etoken.issue · DP World'], text: `That's everything, ${USER_NAME}. Your import journey is on track, and I'll keep an eye on the delivery and let you know when the truck leaves the port.` };
     case 'journey-status':
       return { agent: 'Workflow manager', trace: ['workflow.get · IMP-2027-00422', 'tracks.status'], text: "Here's where IMP-2027-00422 stands. Most of it is moving along nicely; the delivery order is just waiting for you. Shall I open the draft?",
-        follow: [F('Request the delivery order', 'do-draft-chat', 'Yes, open the DO draft', { containers: SAMPLE_NOS }, 'The draft is ready; review and pay'), F('Check clearance status', 'clearance-status', 'What is the status of my integrated clearance?')],
+        follow: [F('Request the delivery order', 'do-draft-chat', 'Yes, open the DO draft', { containers: SAMPLE_NOS }, 'The draft is ready; review and pay'), F('Check customs clearance status', 'clearance-status', 'What is the status of my customs clearance?')],
         expect: { yes: 'do-draft-chat', no: 'not-now', payload: { containers: SAMPLE_NOS } } };
     case 'container-info': {
       const n = ((payload?.containers as string[] | undefined) ?? []).length;
@@ -167,15 +167,24 @@ function reply(intent: string, payload?: Record<string, unknown>): Omit<Msg, 'id
       if (on) { try { sessionStorage.setItem(AUTO_DO_KEY, '1'); } catch { /* not stored */ } }
       return { agent: 'DO agent', trace: on ? ['agents.autodo · enabled'] : ['agents.autodo · not now'],
         text: `${on ? "Done, automatic delivery orders are on for your next imports." : "No problem, you'll review and pay each delivery order yourself."} Next is Integrated Clearance: your C&F agent has filed the declaration. Shall I check its status and your permits?`,
-        follow: [F('Check clearance status', 'clearance-status', 'Yes, check the clearance status', undefined, 'Declaration and permit status'), F('Not now', 'not-now')],
+        follow: [F('Check customs clearance status', 'clearance-status', 'Yes, check the customs clearance status', undefined, 'Declaration and permit status'), F('Not now', 'not-now')],
         expect: { yes: 'clearance-status', no: 'not-now' } };
     }
     case 'not-now':
       return { agent: 'Import assistant', trace: ['watch.case'], text: "No problem at all. The agents will keep watching, and I'll let you know when something needs you. You can pick up from here anytime.",
-        follow: [F('My import journey', 'journey-status', 'Show my import journey'), F('Check clearance status', 'clearance-status', 'What is the status of my integrated clearance?')] };
-    case 'clearance-status':
-      return { agent: 'Clearance agent', trace: ['declaration.status · Dubai Customs', 'dm.permit.status', 'sira.permit.status'], text: 'Your declaration 101-27-0049310 is cleared through the green channel, and both permits are approved. Last step is delivery. Shall I create the eToken? You pick a slot with your haulier and I will handle the rest.',
-        follow: [F('Create eToken', 'cv-slots', 'Yes, create the eToken', undefined, 'Pick a delivery slot and I create the eToken'), F('Not now', 'not-now')], expect: { yes: 'cv-slots', no: 'not-now' } };
+        follow: [F('My import journey', 'journey-status', 'Show my import journey'), F('Check customs clearance status', 'clearance-ask', 'What is the status of my customs clearance?')] };
+    case 'clearance-ask':
+      return { agent: 'Clearance agent', trace: ['declaration.lookup.ready · Dubai Customs'], text: "Sure. Which shipment should I check? Type the bill of lading number, the container number or the delivery order number, and I'll check its customs clearance status with Dubai Customs.",
+        follow: [F('Use the sample BL', 'clearance-none', SAMPLE_BL_NO, { ref: SAMPLE_BL_NO, kind: 'Bill of lading' }), F('Use the sample container', 'clearance-none', 'MSKU0000001', { ref: 'MSKU0000001', kind: 'Container' }), F('Use the sample DO', 'clearance-none', 'DO-27-118420', { ref: 'DO-27-118420', kind: 'Delivery order' })],
+        expect: { input: 'clearance' } };
+    case 'clearance-none': {
+      const ref = (payload?.ref as string) ?? SAMPLE_BL_NO, kind = (payload?.kind as string) ?? 'Bill of lading';
+      return { agent: 'Clearance agent', trace: [`declaration.lookup · ${kind.toLowerCase()} ${ref}`, 'declaration.status · Dubai Customs', 'permit.lookup'],
+        text: `I checked ${kind.toLowerCase()} ${ref} with Dubai Customs. No customs declaration has been submitted for it yet, so it can't be cleared. You can apply for the declaration and any permits you need in the Integrated Clearance service. Where would you like to go?`,
+        follow: [F('Not now', 'not-now')] };
+    }
+      return { agent: 'Clearance agent', trace: ['declaration.status · Dubai Customs', 'dm.permit.status', 'sira.permit.status'], text: 'Your declaration 101-27-0049310 is cleared by Dubai Customs, and both permits are approved. Last step is delivery. Shall I arrange the container delivery? You pick a time with your haulier and I will handle the rest.',
+        follow: [F('Arrange container delivery', 'cv-slots', 'Yes, arrange the delivery', undefined, 'Pick a delivery time and I arrange the rest'), F('Not now', 'not-now')], expect: { yes: 'cv-slots', no: 'not-now' } };
     case 'journey-nav':
       return { agent: 'Workflow manager', trace: ['workflow.get · IMP-2027-00422'], text: 'Your import journey for IMP-2027-00422 is running on four tracks: vessel arrival, Trade+, Integrated Clearance and Cargo Waves. Open it to follow each one.' };
     case 'case-journey':
@@ -276,10 +285,11 @@ function Card({ m, ask, go }: { m: Msg; ask: Ask; go: (to: string) => void }) {
     case 'cv-autodo': return <>{m.payload?.on ? <SuccessBanner><strong>Success:</strong> Automatic delivery orders are on for your next imports. You can switch this off anytime.</SuccessBanner> : null}<JourneyStepper stage={2} /></>;
     case 'cv-do-pick': return <DOPickCard ask={ask} drafts={DO_DRAFTS} />;
     case 'cv-slots': return <SlotChatCard ask={ask} full={!!m.payload?.full} />;
-    case 'cv-booked': return <><DeliveryDoneCard ask={ask} slot={(m.payload?.slot as string) ?? 'Wed 1 Dec · 08:00–10:00'} truck={m.payload?.truck as string | undefined} /></>;
+    case 'cv-booked': return <><DeliveryDoneCard ask={ask} slot={(m.payload?.slot as string) ?? 'Wed 1 Dec · 08:00–10:00'} truck={m.payload?.truck as string | undefined} haulier={m.payload?.haulier as string | undefined} /></>;
     case 'journey-status': return <><JourneyStepper stage={1} /><JourneyStatusCard open={() => go(FULL_VIEW)} /></>;
     case 'container-info': return <>{m.payload?.inJourney && !m.payload?.more ? <JourneyStepper stage={0} /> : null}<ContainerInfoCard ask={ask} containers={(m.payload?.containers as string[] | undefined) ?? []} full={!!m.payload?.full} more={!!m.payload?.more} /></>;
     case 'do-draft-chat': return <>{m.payload?.more ? null : <JourneyStepper stage={1} />}<ChatDOCard full={!!m.payload?.full} ask={ask} containers={(m.payload?.containers as string[] | undefined) ?? []} bl={m.payload?.bl as string | undefined} line={m.payload?.line as string | undefined} /></>;
+    case 'clearance-none': return <ClearanceNotSubmittedCard refNo={(m.payload?.ref as string) ?? SAMPLE_BL_NO} kind={(m.payload?.kind as string) ?? 'Bill of lading'} go={go} />;
     case 'clearance-status': return <>{m.payload?.more ? null : <JourneyStepper stage={3} />}<ClearanceStatusCard full={!!m.payload?.full} /></>;
     case 'do-containers': return <ContainerDOCard ask={ask} containers={m.payload?.containers as string[] | undefined} />;
     case 'case-journey': return <CaseJourneyCard ask={ask} source={(m.payload?.source as 'documents' | 'containers' | undefined) ?? 'documents'} files={m.payload?.files as string[] | undefined} containers={m.payload?.containers as string[] | undefined} uploaded={m.payload?.uploaded as Record<string, string> | undefined} />;
@@ -500,6 +510,15 @@ export default function AgenticWorkspace({ onOpenDashboard, tabs }: { onOpenDash
       const decl = t.match(/\b(\d{3}-\d{2}-\d{5,8})\b/)?.[1] ?? t.match(/\b(\d{9,13})\b/)?.[1];
       if (decl) { ask('cv-slots', t, { decl, typed: true }); return; }
       if (cont) { ask('cv-slots', t, { containers: [cont], typed: true }); return; }
+    }
+    // "Check customs clearance status": a BL, container or DO number shows its declaration status
+    if (want === 'clearance') {
+      const doNo = t.match(/\b(DO[\s-]*[A-Z0-9-]{4,})\b/i)?.[1]?.toUpperCase();
+      const bl = t.trim().match(/\b(?:BL[\s-]*)?([A-Z]{4}\d{6,10})\b/i)?.[1]?.toUpperCase();
+      if (doNo) { ask('clearance-none', t, { ref: doNo, kind: 'Delivery order', typed: true }); return; }
+      if (cont && !bl?.match(/^[A-Z]{4}\d{8,10}$/)) { ask('clearance-none', t, { ref: cont, kind: 'Container', typed: true }); return; }
+      if (bl) { ask('clearance-none', t, { ref: bl, kind: 'Bill of lading', typed: true }); return; }
+      if (t.trim() && !/\s/.test(t.trim())) { ask('clearance-none', t, { ref: t.trim().toUpperCase(), kind: 'Reference', typed: true }); return; }
     }
     // Anything starting with MSK is a container number: run the same import flow as the sample container
     const msk = t.trim().match(/^(msk[a-z0-9-]*)/i);
