@@ -1,10 +1,11 @@
 /* Public Dubai Trade website home, shown before login.
  * Only the home page is live in this prototype: the menu items, search and
  * "Read more" style links are shown for context but do nothing. "Login" goes to the login page. */
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import heroPoster from '../assets/background.jpg';
 import dtLogo from '../assets/dt-logo.svg';
+import ChannelsMenu from '../components/header/ChannelsMenu';
 
 const CDN = 'https://dtcmsnew.cachefly.net/images';
 const HERO_VIDEO = 'https://dubaitrade.cachefly.net/dt/cms/videos/your-success-is-our-achievement.mp4';
@@ -85,6 +86,8 @@ function Inert({ children, className, style }: { children: React.ReactNode; clas
 export default function PublicHomePage() {
   const navigate = useNavigate();
   const [by, setBy] = useState<'entity' | 'persona' | 'group'>('entity');
+  const [channelsOpen, setChannelsOpen] = useState(false);
+  const closeChannels = useCallback(() => setChannelsOpen(false), []);
   const tiles = by === 'entity' ? ENTITIES : by === 'persona' ? PERSONAS : GROUPS;
 
   return (
@@ -105,7 +108,7 @@ export default function PublicHomePage() {
             <button type="button" onClick={() => navigate('/login')} className="h-[36px] px-3 rounded-full inline-flex items-center text-[15px] text-[#1b2240] whitespace-nowrap hover:bg-[#eef2f8] transition-colors" style={{ fontFamily: 'inherit', fontWeight: 400 }}>
               Login
             </button>
-            <img src={dtLogo} alt="Dubai Trade" className="h-[40px] w-auto hidden sm:block" />
+            <ChannelsMenu tone="light" align="right" open={channelsOpen} onToggle={() => setChannelsOpen(v => !v)} onClose={closeChannels} onHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })} logoClassName="!h-[34px] sm:!h-[40px] w-auto" />
           </div>
         </div>
       </header>

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import Logo from './Logo';
+import { useNavigate, useParams } from 'react-router-dom';
 import ServiceCatalogueModal from './ServiceCatalogueModal';
 import homeIconSrc from '../assets/icon-home.svg';
 import { setAuthenticated } from '../auth';
@@ -9,8 +8,9 @@ import SearchOverlay from './header/SearchOverlay';
 import ServiceProvidersOverlay from './header/ServiceProvidersOverlay';
 import NotificationsPanel, { useUnreadCount } from './header/NotificationsPanel';
 import AccessibilityPanel from './header/AccessibilityPanel';
+import ChannelsMenu from './header/ChannelsMenu';
 
-type Panel = 'search' | 'tsp' | 'notifications' | 'accessibility' | null;
+type Panel = 'channels' | 'search' | 'tsp' | 'notifications' | 'accessibility' | null;
 
 type Props = {
   onServiceCatalogue?: () => void;
@@ -76,9 +76,7 @@ export default function Header({ onServiceCatalogue, onHome, catalogueClosesOnCl
   return (
     <header className="bg-[#0e1b3d] w-full shadow-[0_2px_32px_0_rgba(0,0,0,0.08)] sticky top-0 z-40">
       <div className="w-full h-[88px] px-3 sm:px-8 lg:px-[60px] flex items-center justify-between gap-3 sm:gap-6 min-w-0">
-        <Link to="/landing/trader" className="flex-shrink-0 min-w-0">
-          <Logo height={48} white className="!h-[34px] sm:!h-[48px] w-auto" />
-        </Link>
+        <ChannelsMenu open={panel === 'channels'} onToggle={() => togglePanel('channels')} onClose={closePanel} onHome={goHome} />
 
         <nav className="hidden lg:flex items-center gap-[20px] text-white text-[15px]">
           <button onClick={goHome} className="hover:opacity-80 size-[24px]" aria-label="Home">
