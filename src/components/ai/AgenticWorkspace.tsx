@@ -183,8 +183,9 @@ function reply(intent: string, payload?: Record<string, unknown>): Omit<Msg, 'id
         text: `I checked ${kind.toLowerCase()} ${ref} with Dubai Customs. No customs declaration has been submitted for it yet, so it can't be cleared. You can apply for the declaration and any permits you need in the Integrated Clearance service. Where would you like to go?`,
         follow: [F('Not now', 'not-now')] };
     }
+    case 'clearance-status':
       return { agent: 'Clearance agent', trace: ['declaration.status · Dubai Customs', 'dm.permit.status', 'sira.permit.status'], text: 'Your declaration 101-27-0049310 is cleared by Dubai Customs, and both permits are approved. Last step is delivery. Shall I arrange the container delivery? You pick a time with your haulier and I will handle the rest.',
-        follow: [F('Arrange container delivery', 'cv-slots', 'Yes, arrange the delivery', undefined, 'Pick a delivery time and I arrange the rest'), F('Not now', 'not-now')], expect: { yes: 'cv-slots', no: 'not-now' } };
+        follow: [F('Arrange container delivery', 'cv-slots', 'Yes, arrange the delivery', undefined, 'Pick a delivery time and I arrange the rest')], expect: { yes: 'cv-slots', no: 'not-now' } };
     case 'journey-nav':
       return { agent: 'Workflow manager', trace: ['workflow.get · IMP-2027-00422'], text: 'Your import journey for IMP-2027-00422 is running on four tracks: vessel arrival, Trade+, Integrated Clearance and Cargo Waves. Open it to follow each one.' };
     case 'case-journey':
