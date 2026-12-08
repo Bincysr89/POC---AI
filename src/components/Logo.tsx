@@ -1,4 +1,4 @@
-import logoSrc from '../assets/dt-logo-horizontal.svg';
+import logoSrc from '../assets/dt-logo.svg';
 
 type Props = {
   className?: string;

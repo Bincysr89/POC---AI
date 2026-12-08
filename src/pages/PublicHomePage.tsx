@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import heroPoster from '../assets/background.jpg';
+import dtLogo from '../assets/dt-logo.svg';
 
 const CDN = 'https://dtcmsnew.cachefly.net/images';
 const HERO_VIDEO = 'https://dubaitrade.cachefly.net/dt/cms/videos/your-success-is-our-achievement.mp4';
@@ -11,7 +12,7 @@ const HERO_VIDEO = 'https://dubaitrade.cachefly.net/dt/cms/videos/your-success-i
 const NAV = ['Home', 'Explore', 'Service Center', 'Training', 'News & Announcements', 'Knowledge Hub'];
 
 const ENTITIES = [
-  { name: 'Dubai Trade', logo: `${CDN}/DT.png` },
+  { name: 'Dubai Trade', logo: dtLogo },
   { name: 'DP World', logo: `${CDN}/DP_World_Logo.png` },
   { name: 'Dubai Customs', logo: `${CDN}/2026/02/18/Frame_1820547780.png` },
   { name: 'Dubai Ports Authority', logo: `${CDN}/Dubai-Ports-logo.png` },
@@ -104,7 +105,7 @@ export default function PublicHomePage() {
             <button type="button" onClick={() => navigate('/login')} className="h-[36px] px-3 rounded-full inline-flex items-center text-[15px] text-[#1b2240] whitespace-nowrap hover:bg-[#eef2f8] transition-colors" style={{ fontFamily: 'inherit', fontWeight: 400 }}>
               Login
             </button>
-            <img src="https://www.dubaitrade.ae/images/dt.webp" alt="Dubai Trade" className="h-[30px] w-auto hidden sm:block" />
+            <img src={dtLogo} alt="Dubai Trade" className="h-[40px] w-auto hidden sm:block" />
           </div>
         </div>
       </header>
@@ -285,7 +286,7 @@ export default function PublicHomePage() {
       <footer className="bg-white border-t" style={{ borderColor: '#e6ebf3' }}>
         <div className="max-w-[1186px] mx-auto px-4 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1fr] gap-8">
           <div>
-            <img src={`${CDN}/dt-logo.png`} alt="Dubai Trade" className="h-[40px] w-auto" />
+            <img src={dtLogo} alt="Dubai Trade" className="h-[52px] w-auto" />
             <p className="text-[14px] text-[#40484f] mt-4 max-w-[260px]">As premier trade facilitator in Dubai and the UAE, Dubai Trade brings over 700 e-services together under a single window.</p>
           </div>
           {FOOTER.map(col => (

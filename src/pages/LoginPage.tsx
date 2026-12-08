@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-const loginLogoSrc = new URL('../assets/dt-logo-login.svg', import.meta.url).href;
+const loginLogoSrc = new URL('../assets/dt-logo.svg', import.meta.url).href;
 const uaePassLogoSrc = new URL('../assets/uaepass-logo.svg', import.meta.url).href;
 import loginBgSrc from '../assets/login-bg.jpg';
 import { setAuthenticated } from '../auth';

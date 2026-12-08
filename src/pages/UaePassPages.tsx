@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import Logo from '../components/Logo';
 import { setAuthenticated } from '../auth';
 const uaePassLogoSrc = new URL('../assets/uaepass-logo.svg', import.meta.url).href;
-const dtLogoSrc = new URL('../assets/dt-logo-login.svg', import.meta.url).href;
+const dtLogoSrc = new URL('../assets/dt-logo.svg', import.meta.url).href;
 
 const HOME = '/landing/trader';
 const font = "'Dubai', sans-serif";
